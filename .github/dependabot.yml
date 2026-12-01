@@ -1,0 +1,20 @@
+# Weekly update PRs; each runs CI before it can be merged. Minor and patch updates are grouped into one PR per ecosystem.
+version: 2
+updates:
+  # The pinned GitHub Actions in .github/workflows/
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # Packages in uv.lock, within the ranges in pyproject.toml
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python-packages:
+        update-types: [minor, patch]

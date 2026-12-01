@@ -1,0 +1,76 @@
+# Checks every pull request and every push to main. The job names are the required checks in the branch ruleset.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer run on the same branch cancels an older one still in progress
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks scans the full history, not just the latest commit
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      # The lock file must match pyproject.toml exactly
+      - run: uv lock --check
+      - run: uv sync --locked
+      # The same hooks as locally (ruff, nbstripout, file hygiene); gitleaks runs as its own step below because the
+      # hook only scans staged changes, of which CI has none
+      - run: uv run python -m pre_commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: gitleaks
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # A broken docstring or mkdocs config fails here rather than at release time
+      - run: uv run python -m mkdocs build --strict
+
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run python -m pytest -m "not acceptance"
+
+  acceptance:
+    name: acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Trains both models on the real claims panel and checks skill and the predict_to_df contract
+      - run: uv run python -m pytest -m acceptance
+
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      # Runtime dependencies only, as in the Docker image: proves they are enough to build the app
+      - run: uv sync --locked --no-dev
+      - run: uv run --no-sync python -c "from pipeline import JapanTyphoonClaimsApp; JapanTyphoonClaimsApp()"

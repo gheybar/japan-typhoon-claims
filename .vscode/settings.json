@@ -1,0 +1,7 @@
+{
+    "jupyter.notebookFileRoot": "${workspaceFolder}",
+    "python-envs.defaultEnvManager": "ms-python.python:venv",
+    "workbench.colorTheme": "Dark 2026",
+    "python.terminal.useEnvFile": true,
+    "python.envFile": "${workspaceFolder}/.env"
+}

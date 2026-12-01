@@ -1,0 +1,50 @@
+# Documentation site, published to GitHub Pages on each release. Build locally with `uv run python -m mkdocs serve`.
+site_name: Japan Typhoon Claims Tracker
+site_description: Same-day insured-loss estimates for Japanese typhoons
+site_url: https://gheybar.github.io/japan-typhoon-claims/
+repo_url: https://github.com/gheybar/japan-typhoon-claims
+repo_name: gheybar/japan-typhoon-claims
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+
+plugins:
+  - search
+  # API reference pages built from the NumPy-style docstrings
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: numpy
+            show_source: false
+            members_order: source
+            show_root_heading: true
+            # 14 classes document a no-argument constructor as "Parameters: None", which the NumPy parser would
+            # otherwise report as an unknown, untyped parameter named "None"
+            docstring_options:
+              warn_unknown_params: false
+              warn_missing_types: false
+
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  # Lets docs pages include repo-root files (e.g. CONTRIBUTING.md) without copying them
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+nav:
+  - Home: index.md
+  - Contributing: contributing.md
+  - API reference:
+      - Models: api/models.md
+      - Orchestrators: api/orchestrators.md
+      - Calculators: api/calculators.md
+      - Data access (io): api/io.md
+      - Visualisation: api/visualisation.md
+      - Utilities: api/utils.md

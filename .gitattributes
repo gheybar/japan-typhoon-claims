@@ -1,0 +1,8 @@
+# Store text files with LF line endings in git, so Windows checkouts and Linux CI agree
+* text=auto eol=lf
+
+# Never convert binary files
+*.pdf binary
+*.png binary
+*.pkl binary
+*.xlsx binary

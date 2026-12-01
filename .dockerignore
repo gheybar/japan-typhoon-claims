@@ -1,0 +1,15 @@
+# Keep the image small and free of local notes, tooling and build output
+.git
+.github
+.venv
+.claude
+.vscode
+tests
+docs
+site
+output
+HANDOVER.md
+*.egg-info
+**/__pycache__
+**/.ipynb_checkpoints
+*.log
