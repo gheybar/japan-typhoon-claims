@@ -30,7 +30,7 @@ classifiers = [
 # runs on the cached GeoEngine features in pipeline/io/geoengine_features.csv without it.
 dependencies = [
     "numpy>=1.26",
-    "pandas>=2.2,<3", # legacy + snapshot .pkl files were written by pandas 2.x
+    "pandas>=2.2,<4", # legacy + snapshot .pkl files were written by pandas 2.x
     "scipy>=1.11",
     "shapely>=2.0",
     "requests>=2.31",
