@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "japan-typhoon-claims"
-version = "0.0.0" # x-release-please-version
+version = "0.1.0" # x-release-please-version
 description = "Same-day insured-loss estimates for Japanese typhoons: geospatial wind features, a PPML damage curve with held-out uncertainty bands, and listed-insurer earnings sensitivity."
 readme = "README.md"
 license = "MIT"
