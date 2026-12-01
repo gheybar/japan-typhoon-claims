@@ -9,7 +9,7 @@ ranks similar past storms, and translates the national estimate into earnings se
 
 ```bash
 uv sync                          # environment from uv.lock
-uv run voila app.ipynb           # serve the app as a web page
+uv run python -m voila app.ipynb # serve the app as a web page
 ```
 
 Or run the published image:
