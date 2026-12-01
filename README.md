@@ -61,7 +61,7 @@ If you sit behind a proxy or TLS-inspecting gateway, set `HTTPS_PROXY` and point
 
 ### 2. Open the project in VS Code
 1. **File → Open Folder…** and choose the repo root (`japan-typhoon-claims/`).
-2. Open `app.ipynb`, click **Select Kernel → Python Environments…** and choose `.venv` (`.venv\Scripts\python.exe` on Windows). Outside VS Code, `uv run jupyter lab` opens JupyterLab on the same environment and `uv run voila app.ipynb` serves the app as a web page.
+2. Open `app.ipynb`, click **Select Kernel → Python Environments…** and choose `.venv` (`.venv\Scripts\python.exe` on Windows). Outside VS Code, `uv run jupyter lab` opens JupyterLab on the same environment and `uv run python -m voila app.ipynb` serves the app as a web page.
 3. The repo's `.vscode/settings.json` sets `"jupyter.notebookFileRoot": "${workspaceFolder}"`. Every notebook therefore runs from the repo root, which the pipeline's relative paths (`pipeline/io/...`) rely on, so keep that setting.
 
 ### 3. Run the app
