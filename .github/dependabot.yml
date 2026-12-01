@@ -1,20 +1,26 @@
-# Weekly update PRs; each runs CI before it can be merged. Minor and patch updates are grouped into one PR per ecosystem.
+# Monthly update PRs; each runs CI before it can be merged.
 version: 2
 updates:
-  # The pinned GitHub Actions in .github/workflows/
+  # The pinned GitHub Actions in .github/workflows/: every update, majors included, arrives as one PR (they only change
+  # workflow config, and CI checks them)
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
-        update-types: [minor, patch]
+        patterns: ["*"]
 
-  # Packages in uv.lock, within the ranges in pyproject.toml
+  # Packages in uv.lock, within the ranges in pyproject.toml: minor and patch updates grouped into one PR, majors as
+  # individual PRs for case-by-case review
   - package-ecosystem: uv
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       python-packages:
         update-types: [minor, patch]
+    ignore:
+      # pandas is pinned <3 on purpose: the legacy and snapshot .pkl files were written by pandas 2.x
+      - dependency-name: pandas
+        update-types: ["version-update:semver-major"]
