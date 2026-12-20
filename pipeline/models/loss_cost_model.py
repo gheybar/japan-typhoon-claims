@@ -170,7 +170,7 @@ class LossCostModel:
         self.windy_panel = panel_df[panel_df["capital_max_wind_kt"] > VONSET]
         self.zero_wind_panel = panel_df[panel_df["capital_max_wind_kt"] <= VONSET]
         # Fit vhalf, p and the five coefficients on every row - the wind curve on the windy rows, the near-miss term on the 0 kt rows
-        self.vhalf, self.power, self.coef = self._fit_model(panel_df)
+        self.vhalf, self.power, self.coef, self.deviance = self._fit_model(panel_df)
         # Predict each historical typhoon's national total with it held out of the fit, against every row's claim
         self.holdout_df = self._compute_holdout(panel_df)
         # Turn the held-out predicted/actual ratios into the size-conditioned band
@@ -182,7 +182,7 @@ class LossCostModel:
             f"({len(self.windy_panel)} rows a wind band reached for the wind curve, "
             f"{len(self.zero_wind_panel)} rows at 0 kt for the near-miss term): "
             f"vonset={VONSET}, vhalf={self.vhalf}, p={self.power}, α={alpha:.3f}, β={beta:.3f}, "
-            f"δ={delta:.3f}, κ={kappa:.3f}, λ={lam:.3f}"
+            f"δ={delta:.3f}, κ={kappa:.3f}, λ={lam:.3f}, deviance={self.deviance:,.0f}"
         )
 
     def predict_to_df(self, target_feature_df):
@@ -294,9 +294,9 @@ class LossCostModel:
 
         Returns
         -------
-        tuple[int, int, np.ndarray]
-            ``(vhalf, power, coef)`` of the chosen candidate: ``vhalf`` (kt), ``p``, and its fit's
-            ``(α, β, δ, κ, λ)``.
+        tuple[int, int, np.ndarray, float]
+            ``(vhalf, power, coef, deviance)`` of the chosen candidate: ``vhalf`` (kt), ``p``, its fit's
+            ``(α, β, δ, κ, λ)``, and its fit's Poisson deviance (the lowest across the candidates).
 
         Raises
         ------
@@ -304,22 +304,31 @@ class LossCostModel:
             If PPML fails to converge for any candidate's fit (from ``_fit_ppml``); training stops
             rather than skipping it.
         """
+        # Prepare what doesn't depend on the candidate once, before the grid search: each training row's regressor inputs, its
+        # actual claim value (¥mn) and its log(population), the exposure offset
         capital_max_wind_kt, ge_distance_to_trajectory_km, capitals_reached = self._prepare_design_inputs(panel_df)
-        claim = panel_df["claim_value"].to_numpy()
-        offset = np.log(panel_df["population"].to_numpy())
+        actual_claim_value = panel_df["claim_value"].to_numpy()
+        log_population = np.log(panel_df["population"].to_numpy())
 
+        # Initialise best_fit to track the best candidate so far as (vhalf, power, coef, deviance); None until the first candidate's fit is scored
         best_fit = None
         # Run a for loop for each of the 112 candidates (vhalf, p), keeping the one whose fit has the lowest deviance
         for vhalf, power in itertools.product(VHALF_GRID, POWER_GRID):
+            # Build the candidate's design matrix; only its W·log f(v) column changes between candidates
             design_matrix = self._build_design_matrix(capital_max_wind_kt, ge_distance_to_trajectory_km, capitals_reached, vhalf, power)
-            coef = self._fit_ppml(design_matrix, claim, offset)
-            deviance = self._poisson_deviance(claim, np.exp(design_matrix @ coef + offset))
-            if best_fit is None or deviance < best_fit[0]:
-                best_fit = (deviance, vhalf, power, coef)
+            # Fit the candidate's five coefficients (α, β, δ, κ, λ) by PPML
+            coef = self._fit_ppml(design_matrix, actual_claim_value, log_population)
+            # Each training row's expected claim value (¥mn) under the candidate's fit, scored against the actual claim values
+            expected_claim_value = np.exp(log_population + design_matrix @ coef)
+            deviance = self._poisson_deviance(actual_claim_value, expected_claim_value)
+            # Keep the candidate if its fit has the lowest deviance so far; on an exact tie the earlier candidate in grid order stays
+            if best_fit is None or deviance < best_fit[-1]:
+                best_fit = (vhalf, power, coef, deviance)
 
-        _, vhalf, power, coef = best_fit
+        # Unpack the chosen candidate: its damage-curve shape (vhalf, p), its fit's five coefficients (α, β, δ, κ, λ) and Poisson deviance (goodness-of-fit score)
+        vhalf, power, coef, deviance = best_fit
 
-        return vhalf, power, coef
+        return vhalf, power, coef, deviance
 
     def _compute_holdout(self, panel_df):
         """
@@ -342,15 +351,15 @@ class LossCostModel:
         """
         capital_max_wind_kt, ge_distance_to_trajectory_km, capitals_reached = self._prepare_design_inputs(panel_df)
         design_matrix = self._build_design_matrix(capital_max_wind_kt, ge_distance_to_trajectory_km, capitals_reached, self.vhalf, self.power)
-        claim = panel_df["claim_value"].to_numpy()
-        offset = np.log(panel_df["population"].to_numpy())
+        actual_claim_value = panel_df["claim_value"].to_numpy()
+        log_population = np.log(panel_df["population"].to_numpy())
         atcf_id_arr = panel_df["atcf_id"].to_numpy()
 
         holdout_dict_lst = []
         # Run a for loop for each historical typhoon, holding it out of the fit and predicting its national total
         for atcf_id, typhoon_df in panel_df.groupby("atcf_id"):
             in_fold = atcf_id_arr != atcf_id
-            fold_coef = self._fit_ppml(design_matrix[in_fold], claim[in_fold], offset[in_fold])
+            fold_coef = self._fit_ppml(design_matrix[in_fold], actual_claim_value[in_fold], log_population[in_fold])
 
             holdout_dict = {
                 "atcf_id": atcf_id,
@@ -568,21 +577,21 @@ class LossCostModel:
 
         return design_matrix
 
-    def _fit_ppml(self, design_matrix, claim, offset):
+    def _fit_ppml(self, design_matrix, actual_claim_value, log_population):
         """
         Poisson pseudo-maximum-likelihood coefficients by iteratively reweighted least squares.
 
-        Only the mean specification ``E[claim] = exp(design_matrix @ coef + offset)`` has to hold; the
-        claims need not be Poisson (or integers) for the estimates to be consistent.
+        Only the mean specification ``E[actual_claim_value] = exp(log_population + design_matrix @ coef)``
+        has to hold; the claims need not be Poisson (or integers) for the estimates to be consistent.
 
         Parameters
         ----------
         design_matrix : np.ndarray
             ``_build_design_matrix`` output.
-        claim : np.ndarray
-            Claims (¥mn), one per row.
-        offset : np.ndarray
-            ``log(population)`` per row — the fixed exposure offset.
+        actual_claim_value : np.ndarray
+            Actual claims (¥mn, GIAJ-scaled), one per training row.
+        log_population : np.ndarray
+            ``log(population)`` per row: the exposure offset, its coefficient fixed at 1.
 
         Returns
         -------
@@ -593,39 +602,114 @@ class LossCostModel:
         ------
         RuntimeError
             If IRLS fails to converge within ``PPML_MAX_ITER`` iterations.
-        """
-        coef = np.zeros(design_matrix.shape[1])
-        # Start the intercept at the pooled claim rate so the first iteration begins near the data
-        coef[0] = np.log(claim.sum() / np.exp(offset).sum())
 
+        Notes
+        -----
+        **Start.** Every coefficient starts at 0 except the intercept, set to ``log(r)`` with ``r`` the pooled
+        national claim per head (total actual claims ÷ total population), so the total expected claim value equals
+        the total actual claim value. That matches the data in total only, not row by row, and the coefficients are
+        still far from the fitted ones (IRLS re-solves all five, α included), but it is a data-scaled start where
+        ``exp`` neither overflows nor vanishes.
+
+        **Each round** turns the current fit into a target for every row, the **working response**, and re-solves
+        the five coefficients against those targets by weighted least squares.
+
+        The natural target would be the log actual claim per head, ``log(actual_claim_value / population)``, but it
+        can't be used: zero claims have ``log 0 = −∞``, and least squares on log claims fits the mean of the log
+        claims rather than the log of the mean claim, so the expected claim values wouldn't add up to the actual
+        totals. The working response instead linearises the log actual claim per head around the current fit, using
+        ``log(actual) ≈ log(expected) + (actual − expected) / expected``::
+
+            working_response = design_matrix @ coef + (actual_claim_value − expected_claim_value) / expected_claim_value
+
+        That is the current log expected claim per head plus the relative miss. A row that matches keeps its current
+        value as its target, an under-predicted row raises it, and a zero-claim row lowers it by 1 (to e⁻¹ ≈ 37% of
+        its expected claim value) rather than to −∞. The linearisation is only accurate near the current fit, so the
+        loop rebuilds the targets around each new fit.
+
+        **Weights.** Not every target is equally reliable: a row expected at ¥1mn can easily claim ¥0 or ¥3mn (a
+        relative miss of −1 or +2), while one expected at ¥10bn lands proportionally close. Under the Poisson
+        assumption a claim's variance equals its expected value, so the relative miss has variance
+        ``1 / expected_claim_value``; weighting each row by its expected claim value (inverse-variance weighting) lets
+        the reliable targets count more. The estimates stay consistent even if that variance assumption is wrong.
+
+        **The regression.** The dependent variable is ``working_response`` and the independent variables are the five
+        columns of ``design_matrix``, both per head, so ``log_population`` doesn't enter. Both the targets and the
+        weights are computed from the current ``coef``, so within a round they are fixed numbers and the weighted sum
+        of squares is a bowl-shaped quadratic in ``new_coef``::
+
+            S(new_coef) = Σ rows  expected_claim_value × (working_response − design_matrix @ new_coef)²
+
+        Its minimum is where the derivative with respect to every coefficient ``j`` is zero. By the chain rule (the
+        derivative of row ``i``'s fitted value with respect to coefficient ``j`` is ``design_matrix[i, j]``), that gives
+        one equation per coefficient, the normal equations ``Xᵀ W X · new_coef = Xᵀ W z``::
+
+            Σ rows  w × design_matrix[:, j] × working_response  =  Σ rows  w × design_matrix[:, j] × (design_matrix @ new_coef)
+
+        with ``w = expected_claim_value``: the weighted misses balance out against each regressor. These five linear
+        equations are solved exactly by one ``np.linalg.solve``; each round is one Newton step on the Poisson
+        likelihood.
+
+        **Convergence.** At the fixed point ``new_coef = coef``, so the misses in the normal equations are the relative
+        misses, the weights cancel, and the equations reduce to
+        ``Σ design_matrix[:, j] × (actual_claim_value − expected_claim_value) = 0`` for every column ``j``: the PPML
+        balance conditions, under which expected and actual claim values balance column by column. That is what
+        makes the result the PPML estimate.
+        """
+        # Start every coefficient at 0: the damage index, the 0 kt indicator, the distance and the capitals reached have no
+        # effect yet, so every training row starts from the same log claim per head
+        coef = np.zeros(design_matrix.shape[1])
+        # Set that common log claim per head (the intercept α) to log(r), where r = total actual claims ÷ total population over
+        # all training rows, ie. the pooled national claim per head
+        # Each row's first log expected claim per head is then log(r); adding its log(population) and taking exp gives population × r,
+        # so the total expected claim value equals the total actual claim value by construction (a data-scaled start; see Notes)
+        coef[0] = np.log(actual_claim_value.sum() / np.exp(log_population).sum())
+
+        # Run the IRLS loop until the coefficients stop changing (or until PPML_MAX_ITER); each round is explained in Notes
         for _ in range(PPML_MAX_ITER):
-            linear_predictor = design_matrix @ coef + offset
-            mean_claim = np.exp(linear_predictor)
-            working_response = linear_predictor - offset + (claim - mean_claim) / mean_claim
-            weighted_design_matrix_t = design_matrix.T * mean_claim
+            # Each training row's log expected claim value, and the expected claim value itself (¥mn), at the current coefficients
+            # Recall in _build_design_matrix that a row times the coefficients is its log expected claim per head, so adding log(population) gives its log expected claim value
+            log_expected_claim_value = log_population + design_matrix @ coef
+            expected_claim_value = np.exp(log_expected_claim_value)
+            # Each training row's target is built by linearising the log actual claim per head around the current fit's
+            # log expected claim per head plus the relative miss, such that even a row with zero actual claim still has a finite target (see Notes)
+            working_response = design_matrix @ coef + (actual_claim_value - expected_claim_value) / expected_claim_value
+            # Weight each training row's regressor values by its expected claim value (inverse-variance weighting; see Notes):
+            # scaling each row's column of the transposed design matrix gives Xᵀ W (5 × n_rows) without building the diagonal W
+            weighted_design_matrix_t = design_matrix.T * expected_claim_value
+            # Weighted least squares of the working response (dependent) on the design matrix's five columns (independent):
+            # solve the normal equations Xᵀ W X · new_coef = Xᵀ W z, re-solving all five coefficients, α included (see Notes)
             new_coef = np.linalg.solve(weighted_design_matrix_t @ design_matrix, weighted_design_matrix_t @ working_response)
+            # Once the coefficients stop moving, the PPML balance conditions hold (see Notes)
             if np.max(np.abs(new_coef - coef)) < PPML_TOL:
                 return new_coef
+            # Otherwise, keep iterating with the new coefficients
             coef = new_coef
 
         raise RuntimeError(f"LossCostModel PPML failed to converge within {PPML_MAX_ITER} iterations")
 
-    @staticmethod
-    def _poisson_deviance(claim, mean_claim):
+    def _poisson_deviance(self, actual_claim_value, expected_claim_value):
         """
         Poisson deviance — the PPML objective used to compare candidates' fits in ``_fit_model``.
 
         Parameters
         ----------
-        claim : np.ndarray
+        actual_claim_value : np.ndarray
             Actual claims (¥mn).
-        mean_claim : np.ndarray
-            Fitted expected claims (¥mn), one per claim.
+        expected_claim_value : np.ndarray
+            Expected claims (¥mn), one per actual claim.
 
         Returns
         -------
         float
             The deviance: 0 only at a perfect fit, and lower is better. A zero claim contributes
-            ``2 × mean_claim`` (``xlogy`` treats ``0 · log 0`` as 0).
+            ``2 × expected_claim_value`` (``xlogy`` treats ``0 · log 0`` as 0).
         """
-        return 2 * np.sum(xlogy(claim, claim / mean_claim) - (claim - mean_claim))
+        # Each training row's term is 0 when its expected claim value equals its actual claim value and grows as they diverge,
+        # relative to the expected claim value; a zero actual claim contributes 2 × its expected claim value
+        # The total across all training rows is what PPML's coefficients minimise within a candidate, so it also compares candidates
+        deviance = 2 * np.sum(
+            xlogy(actual_claim_value, actual_claim_value / expected_claim_value) - (actual_claim_value - expected_claim_value)
+        )
+
+        return deviance

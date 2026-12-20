@@ -42,12 +42,12 @@ def test_design_matrix_keeps_each_row_to_its_own_part(bare_model, synthetic_inpu
 def test_ppml_recovers_known_coefficients(bare_model, synthetic_inputs):
     wind, ge_distance_to_trajectory_km, capitals_reached = synthetic_inputs
     true_coef = np.array([-2.0, 0.8, -5.0, -0.7, 1.4])
-    offset = np.log(np.linspace(5e5, 1.4e7, len(wind)))  # population exposure
+    log_population = np.log(np.linspace(5e5, 1.4e7, len(wind)))  # population exposure
     design_matrix = bare_model._build_design_matrix(wind, ge_distance_to_trajectory_km, capitals_reached, VHALF, POWER)
     # Noise-free claims at exactly the model's mean, so the fit must land on the true coefficients
-    claim = np.exp(design_matrix @ true_coef + offset)
+    actual_claim_value = np.exp(log_population + design_matrix @ true_coef)
 
-    coef = bare_model._fit_ppml(design_matrix, claim, offset)
+    coef = bare_model._fit_ppml(design_matrix, actual_claim_value, log_population)
 
     np.testing.assert_allclose(coef, true_coef, atol=1e-6)
 
@@ -76,13 +76,13 @@ def test_missing_atcf_id_in_panel_raises():
         LossCostModel(panel_df)
 
 
-def test_poisson_deviance_is_zero_only_at_a_perfect_fit():
-    claim = np.array([1.0, 5.0, 20.0])
-    assert LossCostModel._poisson_deviance(claim, claim) == pytest.approx(0)
-    assert LossCostModel._poisson_deviance(claim, claim + 1) > 0
+def test_poisson_deviance_is_zero_only_at_a_perfect_fit(bare_model):
+    actual_claim_value = np.array([1.0, 5.0, 20.0])
+    assert bare_model._poisson_deviance(actual_claim_value, actual_claim_value) == pytest.approx(0)
+    assert bare_model._poisson_deviance(actual_claim_value, actual_claim_value + 1) > 0
 
 
-def test_poisson_deviance_handles_zero_claims():
+def test_poisson_deviance_handles_zero_claims(bare_model):
     # Zero claims are common (0 kt rows aside, small storms); the mean is exp(...) so always positive
-    deviance = LossCostModel._poisson_deviance(np.array([0.0, 5.0]), np.array([0.5, 5.0]))
+    deviance = bare_model._poisson_deviance(np.array([0.0, 5.0]), np.array([0.5, 5.0]))
     assert np.isfinite(deviance) and deviance > 0
