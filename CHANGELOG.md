@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/gheybar/japan-typhoon-claims/compare/v0.1.0...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* **loss-cost:** store the chosen candidate's Poisson deviance ([#14](https://github.com/gheybar/japan-typhoon-claims/issues/14)) ([d24f680](https://github.com/gheybar/japan-typhoon-claims/commit/d24f680604162e25ee37b27c5fe19ec84a99bc9b))
+
+
+### Documentation
+
+* run Voilà via python -m (works under Windows Smart App Control) ([#12](https://github.com/gheybar/japan-typhoon-claims/issues/12)) ([da7bdd3](https://github.com/gheybar/japan-typhoon-claims/commit/da7bdd365d2c8065e768c7f2e017e953f3871964))
+
 ## 0.1.0 (2026-12-01)
 
 
