@@ -57,7 +57,7 @@ class SimilarityCalculator:
     >>> similarity_df = calculator.compute(feature_df, history_panel, weight_dict={"wind": 5, "distance": 5})
 
     Workflow
-    -------
+    --------
     1. Drop the historical typhoons without GeoEngine features.
     2. Take the target storm's ``top_n_prefectures`` closest prefectures as the comparison set, and average its
        capital max wind and distance over them.

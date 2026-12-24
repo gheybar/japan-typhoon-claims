@@ -50,7 +50,7 @@ class AtcfResolver:
     >>> atcf_df = resolver.build_atcf_id_map() # All typhoons in giroj_claims.csv
 
     Workflow
-    -------
+    --------
     1. ``build_index()`` — the unique ``(year, typhoon_num, typhoon_name)``
        combinations to resolve, from ``giroj_claims.csv``.
     2. ``fetch_single_year_storms(year)`` — that year's ``name -> [SID]`` map (one request

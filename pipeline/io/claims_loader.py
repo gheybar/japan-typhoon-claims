@@ -39,7 +39,7 @@ class ClaimsLoader:
     >>> claims_df = loader.build_and_enrich_claims_panel()
 
     Workflow
-    -------
+    --------
     1. ``load_giroj_claims()`` — read ``giroj_claims.csv``, keep single-typhoon rows, carry the combined
        ``giroj_claim_value`` and fire peril buckets.
     2. ``compute_giaj_ratios()`` / ``apply_giaj_scaling()`` — per-typhoon GIROJ÷GIAJ ratio (combined basis, mean

@@ -51,7 +51,7 @@ class GirojScraper:
     >>> giroj_df, fire_df, auto_df = scraper.build_giroj_claims()
 
     Workflow
-    -------
+    --------
     1. ``build_index()`` — discover the available CSVs, preferring a live
        scrape (``_scrape_index()``) and falling back to a local directory
        (``_local_index()``) on network failure.

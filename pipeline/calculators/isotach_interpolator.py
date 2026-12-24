@@ -45,7 +45,7 @@ class IsotachInterpolator:
     >>> df_interpolated, wind_speed_bins = interpolator.interpolate(assembled_df)
 
     Workflow
-    -------
+    --------
     1. Parse WKT geometry strings to Shapely objects.
     2. Generate max-wind circles from ``rad_mx_wnd``, where that radius is available at all.
     3. Build the full list of wind band thresholds (34–max in 5 kt steps).

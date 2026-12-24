@@ -52,7 +52,7 @@ class GiajScraper:
     >>> giaj_claims = scraper.build_giaj_claims() # Validated subset -> pipeline/io/giaj_claims.csv
 
     Workflow
-    -------
+    --------
     1. ``build_index()`` — discover the event PDFs, preferring a live scrape
        (``_scrape_index()``) and falling back to a local directory
        (``_local_index()``) on network failure.

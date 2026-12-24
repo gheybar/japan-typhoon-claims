@@ -38,7 +38,7 @@ class TrajectoryFetcher:
     >>> downloaded_typhoons, missing_typhoons = fetcher.build_trajectory_files(typhoon_num_lst=[202410]) # Ad-hoc list of typhoon numbers
 
     Workflow
-    -------
+    --------
     1. ``build_index()`` — determine which typhoon numbers to fetch, either from
        an explicit list or from the ``typhoon_num`` column of ``giroj_claims.csv``.
     2. ``download_json()`` — fetch a single typhoon's trajectory GeoJSON, returning

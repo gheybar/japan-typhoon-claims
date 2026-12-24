@@ -40,7 +40,7 @@ class CapitalFeatureCalculator:
     >>> capital_distance_df = calculator.compute_distance_to_track(df_interpolated)
 
     Workflow
-    -------
+    --------
     1. ``compute_max_wind`` takes the single-row lifetime footprint from ``SwathMerger``, and for
        each capital scans the wind band thresholds from highest to lowest, returning the first
        whose footprint contains it.
