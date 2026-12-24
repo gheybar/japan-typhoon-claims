@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/gheybar/japan-typhoon-claims/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Documentation
+
+* **loss-cost:** finish the loss_cost_model review ([#16](https://github.com/gheybar/japan-typhoon-claims/issues/16)) ([f6064ad](https://github.com/gheybar/japan-typhoon-claims/commit/f6064ad172a067f480da46b7391fbdda464a88c1))
+
 ## [0.2.0](https://github.com/gheybar/japan-typhoon-claims/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
