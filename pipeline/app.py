@@ -61,7 +61,7 @@ class JapanTyphoonClaimsApp:
     >>> app.show()
 
     Workflow
-    -------
+    --------
     1. Load the historical claims panel, train both models, build the layout, and render
        the historical analyzer and choropleth. "Retrieve Data" and "Estimate Claims"
        start disabled.

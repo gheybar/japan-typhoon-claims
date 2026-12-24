@@ -16,6 +16,7 @@ class JapanModel:
     are interchangeable at ``estimation_workflow.rescore_target_storm``.
 
     Two behaviours worth knowing:
+
     - **The band is a stress scenario**, not a statistical interval: each prefecture's ``vhalf`` is
       shifted by ``VHALF_SHIFT_UPPER`` / ``VHALF_SHIFT_LOWER`` (see ``PrefectureModel``).
     - **The ``vhalf`` quartiles cover every prefecture**, including one whose training rows are all at
@@ -100,7 +101,8 @@ class JapanModel:
         KeyError
             If ``target_feature_df`` has a prefecture the model wasn't trained on.
         """
-        # Retrieve the columns needed for prediction (distance plays no role, but is included for downstream sorting and joining)
+        # Retrieve the columns needed for prediction: wind drives each prefecture's curve; distance plays no modelling role, but is kept
+        # for the shared predict_to_df contract and shown with wind in the results table
         prediction_df = target_feature_df[["prefecture_eng", "capital_max_wind_kt", "ge_distance_to_trajectory_km"]].copy()
         # Make sure the distance is numeric, as in LossCostModel: anything that isn't a number becomes NaN
         prediction_df["ge_distance_to_trajectory_km"] = pd.to_numeric(prediction_df["ge_distance_to_trajectory_km"], errors="coerce")

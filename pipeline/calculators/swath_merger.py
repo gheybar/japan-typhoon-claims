@@ -57,7 +57,7 @@ class SwathMerger:
     >>> merged_swath_df = merger.merge(df_interpolated, wind_speed_bins)
 
     Workflow
-    -------
+    --------
     1. Seed a single-row result frame with the storm's identity (``atcf_id``).
     2. For each wind band threshold, take that threshold's swath from every track point — populated or
        null — then seed the merge with the populated ones.

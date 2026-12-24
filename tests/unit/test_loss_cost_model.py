@@ -65,14 +65,14 @@ def test_incomplete_typhoon_in_panel_raises():
 
 
 def test_missing_atcf_id_in_panel_raises():
-    # A typhoon without an ATCF ID would drop out of every groupby, so it must be rejected by name before any fitting
+    # A typhoon without an ATCF ID would drop out of every groupby, so it must be rejected by its JMA typhoon number before any fitting
     panel_df = pd.DataFrame({
         "atcf_id": [np.nan] * 47,
-        "typhoon_name": ["Testname"] * 47,
+        "typhoon_num": [209901] * 47,
         "prefecture_eng": list(PREFECTURE_META),
     })
 
-    with pytest.raises(ValueError, match="Testname"):
+    with pytest.raises(ValueError, match="209901"):
         LossCostModel(panel_df)
 
 

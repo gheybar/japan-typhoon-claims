@@ -66,7 +66,7 @@ class GeoEngineFetcher:
     >>> df_best_by_atcf = fetcher.load_all_best(atcf_id_lst=["WP192019", ...]) # Ad-hoc list of ATCF IDs
 
     Workflow
-    -------
+    --------
     1. ``_build_query()`` builds the JSON query dictionary; ``fetch_*`` methods execute it.
     2. ``_assemble()`` pivots swaths into ``wind_swath_XX`` columns and merges them onto the track,
        pairing each point with the band ending at its time (the trailing 6-h band).
