@@ -15,8 +15,9 @@ class SimilarityCalculator:
     Rank historical typhoons by how closely they resemble the target storm, judged on the prefectures the
     target storm passes closest to.
 
-    The **target storm** is whichever storm the user retrieved by ATCF ID — a live storm on its forecast
-    track, or a past storm on its best track (possibly one of the historical typhoons being ranked).
+    The **target storm** is whichever storm the user retrieved by ATCF ID — a live or past storm (possibly
+    one of the historical typhoons being ranked), on whichever of its tracks the user chose: either can
+    have a best track, a forecast track or both.
 
     The question is **"which past storms treated these prefectures the way the target storm does?"** The target
     storm's ``top_n_prefectures`` closest prefectures — by ``ge_distance_to_trajectory_km`` — form a fixed
@@ -54,7 +55,7 @@ class SimilarityCalculator:
     Usage
     -----
     >>> calculator = SimilarityCalculator()
-    >>> similarity_df = calculator.compute(feature_df, history_panel, weight_dict={"wind": 5, "distance": 5})
+    >>> similarity_df = calculator.compute(feature_df, claims_panel, weight_dict={"wind": 5, "distance": 5})
 
     Workflow
     --------
@@ -76,7 +77,7 @@ class SimilarityCalculator:
     def __init__(self, top_n_prefectures=DEFAULT_TOP_N_PREFECTURES):
         self.top_n_prefectures = top_n_prefectures
 
-    def compute(self, target_feature_df, history_panel, weight_dict):
+    def compute(self, target_feature_df, claims_panel, weight_dict):
         """
         Rank the historical typhoons by similarity to the target storm over its closest prefectures.
 
@@ -86,8 +87,8 @@ class SimilarityCalculator:
             The target storm's per-prefecture ``feature_df`` from ``GeoEngineFeatureBuilder.build_features`` —
             47 rows with ``prefecture_eng``, ``atcf_id``, ``capital_max_wind_kt`` (0 where the capital sits outside
             every wind band threshold's lifetime footprint) and ``ge_distance_to_trajectory_km``.
-        history_panel : pd.DataFrame
-            The full history panel (``estimation_workflow.load_claims_panel``) — all 47 prefectures of every
+        claims_panel : pd.DataFrame
+            The full claims panel (``estimation_workflow.load_claims_panel``) — all 47 prefectures of every
             historical typhoon, with ``atcf_id``, ``typhoon_num``, ``typhoon_name``, ``prefecture_eng``,
             ``capital_max_wind_kt`` and ``ge_distance_to_trajectory_km`` (both NaN for typhoons GeoEngine returned
             no track for, which this method drops itself).
@@ -106,7 +107,7 @@ class SimilarityCalculator:
         # A typhoon GeoEngine returned no track for (e.g. the 2011 storms, or one without an ATCF ID) has NaN wind and
         # distance on every row (prefecture), so it has nothing to compare against
         # Recall that for a given typhoon, even prefecture capitals that lie outside every wind band threshold's lifetime footprint score 0 kt
-        ranking_panel = history_panel[history_panel["capital_max_wind_kt"].notna()]
+        ranking_panel = claims_panel[claims_panel["capital_max_wind_kt"].notna()]
 
         # Identify the target storm's closest prefectures to its path - the comparison set every historical typhoon is judged on
         closest_prefectures_df = target_feature_df.nsmallest(self.top_n_prefectures, "ge_distance_to_trajectory_km")

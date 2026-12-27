@@ -4,7 +4,7 @@ import logging
 import numpy as np
 import plotly.graph_objects as go
 
-from pipeline.models.prefecture_model import VONSET
+from pipeline.models.prefecture_model import POWER, VONSET
 from pipeline.utils import emanuel_curve
 
 logger = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ class ModelVisualiser:
         fig = go.Figure()
 
         for prefecture_model in model.model_dict.values():
-            loss_ratio_range = emanuel_curve(wind_range, VONSET, prefecture_model.vhalf, prefecture_model.power)
+            loss_ratio_range = emanuel_curve(wind_range, VONSET, prefecture_model.vhalf, POWER)
             fig.add_trace(
                 go.Scatter(
                     x=wind_range, y=loss_ratio_range, mode="lines",
@@ -68,7 +68,7 @@ class ModelVisualiser:
             (model.vhalf_q3, "Q3", "tonexty"),
             (model.vhalf_median, "Median", None),
         ]:
-            loss_ratio_range = emanuel_curve(wind_range, VONSET, quantile_vhalf, model.power)
+            loss_ratio_range = emanuel_curve(wind_range, VONSET, quantile_vhalf, POWER)
             fig.add_trace(
                 go.Scatter(
                     x=wind_range, y=loss_ratio_range, mode="lines", name=name,

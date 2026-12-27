@@ -1,5 +1,4 @@
 # pipeline/setup/company_params.py
-
 FISCAL_YEAR = 2026
 RETENTION_RATE = 0.65
 TAX_RATE = 0.25

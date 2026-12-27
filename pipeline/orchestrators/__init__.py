@@ -6,7 +6,6 @@ from .estimation_workflow import (
     train_model,
     retrieve_storm,
     estimate_storm,
-    rescore_target_storm,
 )
 
 __all__ = [
@@ -16,5 +15,4 @@ __all__ = [
     "train_model",
     "retrieve_storm",
     "estimate_storm",
-    "rescore_target_storm",
 ]

@@ -14,9 +14,9 @@ def test_every_prefecture_has_a_gdp():
     assert all(prefecture["gdp_fy2022_ym"] > 0 for prefecture in PREFECTURE_META.values())
 
 
-def test_every_published_loss_ratio_is_below_one(history_panel):
+def test_every_published_loss_ratio_is_below_one(claims_panel):
     # PrefectureModel clips anything at or above 1 without warning, so an exposure below a claim would go unnoticed
-    published_panel = history_panel[history_panel["has_giroj_row"]]
+    published_panel = claims_panel[claims_panel["has_giroj_row"]]
     assert published_panel["loss_ratio"].between(0, 1, inclusive="left").all()
 
 

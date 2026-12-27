@@ -114,18 +114,20 @@ class TableVisualiser:
         Parameters
         ----------
         sensitivity_df : pd.DataFrame
-            ``estimation_workflow._compute_earnings_sensitivity`` output
-            (fractional pct columns, e.g. 0.01 = 1%).
+            ``estimation_workflow._compute_earnings_sensitivity`` output (``_share`` columns as
+            fractions, e.g. 0.01 = 1%).
 
         Returns
         -------
         ipydatagrid.DataGrid
         """
         display_df = sensitivity_df.copy()
-        pct_cols = [c for c in display_df.columns if c != "gross_claims_bn"]
-        display_df[pct_cols] = (display_df[pct_cols] * 100).round(3)
-        display_df["gross_claims_bn"] = display_df["gross_claims_bn"].round(3)
-        display_df = display_df.rename(columns={"gross_claims_bn": "Gross Claims (¥bn)"})
+        # Show each share as a percentage, under a _pct header
+        share_cols = [c for c in display_df.columns if c.endswith("_share")]
+        display_df[share_cols] = (display_df[share_cols] * 100).round(3)
+        display_df = display_df.rename(columns={c: c.removesuffix("_share") + "_pct" for c in share_cols})
+        display_df["national_claim_value_yb"] = display_df["national_claim_value_yb"].round(3)
+        display_df = display_df.rename(columns={"scenario": "Scenario", "national_claim_value_yb": "National Claims (¥bn)"})
 
         return self._build_grid(display_df)
 
@@ -140,7 +142,7 @@ class TableVisualiser:
         Parameters
         ----------
         training_panel : pd.DataFrame
-            History panel (``load_claims_panel``), with ``has_giroj_row``.
+            Claims panel (``load_claims_panel``), with ``has_giroj_row``.
         prefecture_names : list[str]
             English prefecture names to include (empty -> all prefectures).
         min_claim_value : float

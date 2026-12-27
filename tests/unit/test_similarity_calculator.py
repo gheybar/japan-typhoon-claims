@@ -37,7 +37,7 @@ def _typhoon_rows(atcf_id, typhoon_num, wind_lst, distance_lst):
 
 
 @pytest.fixture
-def history_panel():
+def claims_panel():
     return pd.concat([
         # The target storm itself - must not rank as its own analogue
         _typhoon_rows(TARGET_ATCF_ID, 1, [64, 50, 0], [10.0, 20.0, 500.0]),
@@ -52,13 +52,13 @@ def history_panel():
     ], ignore_index=True)
 
 
-def test_ranking_excludes_target_and_featureless_typhoons(calculator, target_feature_df, history_panel):
-    similarity_df = calculator.compute(target_feature_df, history_panel, {"wind": 1, "distance": 1})
+def test_ranking_excludes_target_and_featureless_typhoons(calculator, target_feature_df, claims_panel):
+    similarity_df = calculator.compute(target_feature_df, claims_panel, {"wind": 1, "distance": 1})
     assert set(similarity_df["atcf_id"]) == {"WP022099", "WP032099", "WP042099"}
 
 
-def test_identical_storm_ranks_first_and_worst_scores_zero(calculator, target_feature_df, history_panel):
-    similarity_df = calculator.compute(target_feature_df, history_panel, {"wind": 1, "distance": 1}).set_index("atcf_id")
+def test_identical_storm_ranks_first_and_worst_scores_zero(calculator, target_feature_df, claims_panel):
+    similarity_df = calculator.compute(target_feature_df, claims_panel, {"wind": 1, "distance": 1}).set_index("atcf_id")
 
     assert similarity_df.index[0] == "WP022099"
     assert similarity_df.loc["WP022099", "weighted_similarity_pct"] == pytest.approx(100)
@@ -67,14 +67,14 @@ def test_identical_storm_ranks_first_and_worst_scores_zero(calculator, target_fe
     assert similarity_df.loc["WP042099", "weighted_similarity_pct"] == pytest.approx(50)
 
 
-def test_weights_shift_the_blend(calculator, target_feature_df, history_panel):
-    similarity_df = calculator.compute(target_feature_df, history_panel, {"wind": 1, "distance": 0}).set_index("atcf_id")
+def test_weights_shift_the_blend(calculator, target_feature_df, claims_panel):
+    similarity_df = calculator.compute(target_feature_df, claims_panel, {"wind": 1, "distance": 0}).set_index("atcf_id")
     assert similarity_df.loc["WP042099", "weighted_similarity_pct"] == pytest.approx(100)
 
 
-def test_zero_weights_fall_back_to_equal_weighting(calculator, target_feature_df, history_panel):
-    zero_weight_df = calculator.compute(target_feature_df, history_panel, {"wind": 0, "distance": 0})
-    equal_weight_df = calculator.compute(target_feature_df, history_panel, {"wind": 1, "distance": 1})
+def test_zero_weights_fall_back_to_equal_weighting(calculator, target_feature_df, claims_panel):
+    zero_weight_df = calculator.compute(target_feature_df, claims_panel, {"wind": 0, "distance": 0})
+    equal_weight_df = calculator.compute(target_feature_df, claims_panel, {"wind": 1, "distance": 1})
     pd.testing.assert_frame_equal(zero_weight_df, equal_weight_df)
 
 

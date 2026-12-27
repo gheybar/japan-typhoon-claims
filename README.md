@@ -115,7 +115,7 @@ The app reads top to bottom: five numbered steps, then the results and historica
 - **Per-Prefecture Claims Estimate**: one row per prefecture with capital max wind (kt), distance to trajectory (km), predicted claims and the lower/upper band (¥mn), plus a national **Total** row. For a forecast-track estimate, a note warns that the band doesn't include track-forecast error.
 - **Closest Historical Analogues**: the 10 historical typhoons most similar to this storm. Each is compared over the **same five prefectures** this storm passed closest to, on mean wind and mean distance. The scores rank storms relative to the pool (100% = identical, 0% = the least similar typhoon in the pool), so read them as an ordering rather than absolute likeness.
 - **Storm Track and Wind Swaths**: map of the selected track and its wind-band footprints.
-- **Company Earnings Sensitivity**: six national gross-claims scenarios between the upper and lower band, translated into each insurer's earnings impact and share of its natural-catastrophe budget.
+- **Company Earnings Sensitivity**: seven national claim-value scenarios between the upper and lower band, symmetric about the central estimate, translated into each insurer's earnings impact and share of its natural-catastrophe budget.
 - **Model Fit**: the chart for the method behind the current estimate. Loss Cost shows the national per-head curve over historical data; Legacy shows the per-prefecture loss-ratio curves.
 
 ### Historical sections (available immediately, no storm needed)
@@ -164,10 +164,10 @@ Sections T6–T7 need a GeoEngine login. T2–T5 are mirrored by the pytest suit
 from pipeline.io import GeoEngineFetcher
 from pipeline.orchestrators import load_claims_panel, train_model, retrieve_storm, estimate_storm
 
-history_panel = load_claims_panel()
-model = train_model("loss_cost", history_panel)                  # or "legacy"
-storm_data = retrieve_storm("WP202019", GeoEngineFetcher())      # one GeoEngine login; reuse the fetcher
-result = estimate_storm(storm_data, "best", model, "loss_cost", history_panel)
+claims_panel = load_claims_panel()
+model = train_model("loss_cost", claims_panel)                  # or "legacy"
+target_storm_dict = retrieve_storm("WP202019", GeoEngineFetcher())      # one GeoEngine login; reuse the fetcher
+result = estimate_storm(target_storm_dict, "best", model, "loss_cost", claims_panel)
 result["prediction_df"]                                          # also: similarity_df, sensitivity_df
 ```
 

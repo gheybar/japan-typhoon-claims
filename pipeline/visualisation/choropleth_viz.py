@@ -42,7 +42,7 @@ class ChoroplethVisualiser:
         Parameters
         ----------
         training_panel : pd.DataFrame
-            History panel (``load_claims_panel``), filtered internally to
+            Claims panel (``load_claims_panel``), filtered internally to
             ``typhoon_num``.
         typhoon_num : int
             JMA typhoon number to display.

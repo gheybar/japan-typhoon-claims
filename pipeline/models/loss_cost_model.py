@@ -81,7 +81,7 @@ class LossCostModel:
     ~2.1 at 50-63 kt).
 
     Same ``predict_to_df`` contract as ``JapanModel``, so the two are interchangeable at
-    ``estimation_workflow.rescore_target_storm``.
+    ``estimation_workflow.estimate_storm``.
 
     Two behaviours worth knowing:
 
@@ -153,7 +153,6 @@ class LossCostModel:
         If a training row has no ``atcf_id`` (named by its ``typhoon_num``), or a typhoon doesn't hold
         each of the 47 prefectures exactly once (named by its ATCF ID).
     """
-
     def __init__(self, panel_df):
         # Note that rows with NaN wind (and distance) are already excluded from the training panel in estimation_workflow.train_model
         # Those belong to historical typhoons without any populated GeoEngine features

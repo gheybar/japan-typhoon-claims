@@ -7,9 +7,9 @@ UPDATE_MSG = """
 MODEL_DESCRIPTION = """
 <span style="color:darkorange;">The Japan Typhoon Claims Tracker estimates insured wind/flood claims for a live or recent \
 typhoon that has not yet settled through GIROJ/GIAJ industry reporting. Enter a storm's ATCF identifier and the \
-tool retrieves both its best track (observed, for a past storm) and its forecast track (the latest model run, for a \
-storm still active) from Bloomberg GeoEngine, computes each prefecture capital's maximum sustained wind and distance \
-to the storm track, and converts wind speed to a claim estimate with either of two models trained on historical \
+tool retrieves whichever of its best track (observed) and forecast track (the latest model run) Bloomberg GeoEngine \
+has (for a live storm the forecast track is usually the more useful, as its best track is still partial), computes \
+each prefecture capital's maximum sustained wind and distance to the storm track, and converts wind speed to a claim estimate with either of two models trained on historical \
 typhoons (2011-2024): <b>Loss Cost</b>, one national damage curve fitted to claims per head of prefecture population, \
 or <b>Legacy (per-prefecture)</b>, a saturating loss-ratio curve fitted per prefecture. Switching track or model re-estimates \
 instantly from the retrieved data; retrieve again for a newer forecast. The storm is also ranked against its closest \

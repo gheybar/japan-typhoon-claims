@@ -8,7 +8,6 @@ import pytest
 
 from pipeline.models.prefecture_model import VHALF_SHIFT_UPPER, VONSET, PrefectureModel
 
-POWER = 5
 EXPOSURE_YM = 200.0
 
 
@@ -25,7 +24,7 @@ def make_prefecture_df(capital_max_wind_kt, loss_ratio):
 
 @pytest.fixture
 def trained_model():
-    model = PrefectureModel(power=POWER)
+    model = PrefectureModel()
     model.train(make_prefecture_df([0, 34, 50, 64], [0.0, 0.05, 0.3, 0.7]))
     return model
 
@@ -51,9 +50,9 @@ def test_objective_rejects_an_inverted_curve(trained_model):
 
 
 def test_zero_wind_rows_do_not_move_a_valid_fit():
-    windy_only = PrefectureModel(power=POWER)
+    windy_only = PrefectureModel()
     windy_only.train(make_prefecture_df([34, 50, 64], [0.05, 0.3, 0.7]))
-    with_zero_rows = PrefectureModel(power=POWER)
+    with_zero_rows = PrefectureModel()
     with_zero_rows.train(make_prefecture_df([0, 0, 0, 34, 50, 64], [0.0, 0.0, 0.0, 0.05, 0.3, 0.7]))
 
     # A valid curve is 0 at 0 kt, matching a zero claim, so those rows add a constant and leave the best Vhalf where it was
@@ -62,7 +61,7 @@ def test_zero_wind_rows_do_not_move_a_valid_fit():
 
 def test_upper_band_inversion_is_warned(caplog):
     # High loss ratios at 34 kt fit a Vhalf so low that shifting it down for the upper band inverts that curve
-    model = PrefectureModel(power=POWER)
+    model = PrefectureModel()
 
     with caplog.at_level(logging.WARNING, logger="pipeline.models.prefecture_model"):
         model.train(make_prefecture_df([34, 34, 34], [0.2, 0.3, 0.4]))
