@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/gheybar/japan-typhoon-claims/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* labelled sensitivity scenarios, estimation-workflow tidy-up and refined model-fit charts ([#18](https://github.com/gheybar/japan-typhoon-claims/issues/18)) ([4b956f4](https://github.com/gheybar/japan-typhoon-claims/commit/4b956f4344b080e0d096e069bbc20e2791fd97ba))
+
+
+### Documentation
+
+* **loss-cost:** finish the loss_cost_model review ([#16](https://github.com/gheybar/japan-typhoon-claims/issues/16)) ([f6064ad](https://github.com/gheybar/japan-typhoon-claims/commit/f6064ad172a067f480da46b7391fbdda464a88c1))
+
 ## [0.2.0](https://github.com/gheybar/japan-typhoon-claims/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
