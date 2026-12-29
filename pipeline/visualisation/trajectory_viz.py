@@ -25,9 +25,9 @@ class TrajectoryVisualiser:
     """
 
     def __init__(self):
-        self.bi_black = "#000000"
-        self.bi_white = "#FFFFFF"
-        self.bi_amber = "#FDA315"
+        self.theme_black = "#000000"
+        self.theme_white = "#FFFFFF"
+        self.theme_amber = "#FDA315"
 
     def generate_map(self, df_interpolated, merged_swath_df, title):
         """
@@ -57,8 +57,8 @@ class TrajectoryVisualiser:
                 lon=df_interpolated["geometry"].apply(lambda point: point.x),
                 mode="lines+markers",
                 name="Track",
-                line=dict(width=3, color=self.bi_amber),
-                marker=dict(size=6, color=self.bi_amber),
+                line=dict(width=3, color=self.theme_amber),
+                marker=dict(size=6, color=self.theme_amber),
             )
         )
 
@@ -89,17 +89,17 @@ class TrajectoryVisualiser:
             )
 
         fig.update_layout(
-            title=dict(text=title, font=dict(color=self.bi_amber, size=20)),
+            title=dict(text=title, font=dict(color=self.theme_amber, size=20)),
             mapbox_style="open-street-map",
             mapbox_zoom=4,
             mapbox_center=dict(
                 lat=df_interpolated["geometry"].iloc[0].y,
                 lon=df_interpolated["geometry"].iloc[0].x,
             ),
-            paper_bgcolor=self.bi_black,
-            font=dict(color=self.bi_white),
+            paper_bgcolor=self.theme_black,
+            font=dict(color=self.theme_white),
             margin=dict(r=0, t=40, l=0, b=0),
-            legend=dict(font=dict(color=self.bi_white)),
+            legend=dict(font=dict(color=self.theme_white)),
         )
 
         return fig

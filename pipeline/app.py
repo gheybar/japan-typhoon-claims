@@ -80,7 +80,7 @@ class JapanTyphoonClaimsApp:
     6. On an ATCF ID edit, disable "Estimate Claims" until that storm is retrieved, so an
        estimate can never belong to a different storm than the one in the box.
     7. On a historical-analyzer or choropleth control change, re-render that section
-       from the (already-loaded) history panel.
+       from the (already-loaded) claims panel.
 
     Returns
     -------
@@ -94,9 +94,9 @@ class JapanTyphoonClaimsApp:
         self.spacer = ipw.HTML('<div style="height: 20px;"></div>')
 
         # Phase 1: load the historical claims panel and train both models once at startup (local files, no network)
-        self.history_panel = load_claims_panel()
+        self.claims_panel = load_claims_panel()
         self.models = {
-            estimation_method: train_model(estimation_method, self.history_panel)
+            estimation_method: train_model(estimation_method, self.claims_panel)
             for estimation_method in ESTIMATION_METHODS
         }
         self.similarity_calculator = SimilarityCalculator()
@@ -110,9 +110,9 @@ class JapanTyphoonClaimsApp:
         # The app's single GeoEngine session; None until "Initialise GeoEngine" succeeds
         self.geoengine_fetcher = None
         # The last retrieved storm (both tracks' features); None until "Retrieve Data" succeeds
-        self.storm_data = None
+        self.target_storm_dict = None
         # The last estimate; None until "Estimate Claims" succeeds (reset by every new retrieval)
-        self.estimate_result = None
+        self.estimate_result_dict = None
 
         ## Header
         self.project_title = ipw.HTML(PROJECT_TITLE)
@@ -197,12 +197,12 @@ class JapanTyphoonClaimsApp:
         # Historical claims analyzer (renders immediately)
         self.historical_analyzer_header = ipw.HTML(HISTORICAL_ANALYZER_HEADER)
         self.prefecture_selector = ipw.SelectMultiple(
-            options=sorted(self.history_panel["prefecture_eng"].unique()),
+            options=sorted(self.claims_panel["prefecture_eng"].unique()),
             description="Prefectures:", rows=8,
         )
         self.claim_threshold_slider = ipw.IntSlider(
             description="Min Claim (¥mn):", min=0,
-            max=int(self.history_panel["claim_value"].max()), step=100, value=0,
+            max=int(self.claims_panel["claim_value"].max()), step=100, value=0,
         )
         self.historical_analyzer_output = ipw.Output()
 
@@ -346,7 +346,7 @@ class JapanTyphoonClaimsApp:
         )
 
         try:
-            self.storm_data = retrieve_storm(atcf_id, self.geoengine_fetcher)
+            self.target_storm_dict = retrieve_storm(atcf_id, self.geoengine_fetcher)
         except Exception as e:
             logger.error(f"Error retrieving {atcf_id}: {e}", exc_info=True)
             self.retrieve_btn.button_style = "danger"
@@ -358,13 +358,13 @@ class JapanTyphoonClaimsApp:
 
         # Offer only the tracks GeoEngine returned data for, defaulting to best track when it's among them
         available_track_lst = [
-            track_type for track_type in TRACK_TYPES if self.storm_data["tracks"][track_type] is not None
+            track_type for track_type in TRACK_TYPES if self.target_storm_dict["track_dict"][track_type] is not None
         ]
         self.track_radio.options = [(TRACK_LABELS[track_type], track_type) for track_type in available_track_lst]
         self.track_radio.value = DEFAULT_TRACK_TYPE if DEFAULT_TRACK_TYPE in available_track_lst else available_track_lst[0]
 
         # Clear the previous storm's results so nothing on screen belongs to a different storm
-        self.estimate_result = None
+        self.estimate_result_dict = None
         self._clear_target_storm_sections()
 
         self.retrieve_btn.button_style = "success"
@@ -373,7 +373,7 @@ class JapanTyphoonClaimsApp:
             for track_type in TRACK_TYPES
         )
         self.retrieve_status.value = (
-            f'✅ <span style="color: #1B9D2C;"><b>{self.storm_data["storm_name"]} ({self.storm_data["year"]}): '
+            f'✅ <span style="color: #1B9D2C;"><b>{self.target_storm_dict["storm_name"]} ({self.target_storm_dict["year"]}): '
             f'{track_summary}</b></span>'
         )
         self._sync_estimate_state()
@@ -395,9 +395,9 @@ class JapanTyphoonClaimsApp:
         track_type, estimation_method = inputs["track_radio"], inputs["method_radio"]
 
         try:
-            self.estimate_result = estimate_storm(
-                self.storm_data, track_type, self.models[estimation_method], estimation_method, self.history_panel,
-                weights={"wind": inputs["wind_weight_slider"], "distance": inputs["distance_weight_slider"]},
+            self.estimate_result_dict = estimate_storm(
+                self.target_storm_dict, track_type, self.models[estimation_method], estimation_method, self.claims_panel,
+                weight_dict={"wind": inputs["wind_weight_slider"], "distance": inputs["distance_weight_slider"]},
             )
             self.estimate_btn.button_style = "success"
             self._update_estimate_status()
@@ -407,7 +407,7 @@ class JapanTyphoonClaimsApp:
             self._render_sensitivity_section()
             self._render_model_fit_section()
         except Exception as e:
-            logger.error(f"Error estimating claims for {self.storm_data['atcf_id']} ({track_type}): {e}", exc_info=True)
+            logger.error(f"Error estimating claims for {self.target_storm_dict['atcf_id']} ({track_type}): {e}", exc_info=True)
             self.estimate_btn.button_style = "danger"
             self.estimate_loading.value = f'❌ <span style="color: #CC0000;"><b>Error: {e}</b></span>'
 
@@ -421,14 +421,16 @@ class JapanTyphoonClaimsApp:
         entirely), so this only guards on whether an estimate exists yet, not on the new
         value's truthiness.
         """
-        if not self.estimate_result:
+        if not self.estimate_result_dict:
             return
 
         inputs = self._get_ui_inputs()
-        weights = {"wind": inputs["wind_weight_slider"], "distance": inputs["distance_weight_slider"]}
+        weight_dict = {"wind": inputs["wind_weight_slider"], "distance": inputs["distance_weight_slider"]}
         # The calculator drops typhoons without GeoEngine features itself, exactly as in estimate_storm
-        self.estimate_result["similarity_df"] = self.similarity_calculator.compute(
-            self.estimate_result["feature_df"], self.history_panel, weights
+        self.estimate_result_dict["similarity_df"] = self.similarity_calculator.compute(
+            target_feature_df=self.estimate_result_dict["feature_df"],
+            claims_panel=self.claims_panel,
+            weight_dict=weight_dict
         )
         self._render_similarity_section()
 
@@ -442,7 +444,7 @@ class JapanTyphoonClaimsApp:
 
     def _on_click_export_csv(self, b):
         """Write the current estimate's tables to CSV under ``output/``."""
-        if not self.estimate_result:
+        if not self.estimate_result_dict:
             logger.warning("No estimate to export yet.")
             self.export_csv_loading.value = (
                 '❌ <span style="color: #CC0000;"><b>Estimate a storm first.</b></span>'
@@ -453,14 +455,14 @@ class JapanTyphoonClaimsApp:
         output_dir.mkdir(exist_ok=True)
         # Method and track are in the filename so estimates of the same storm under different settings don't overwrite each other
         file_stem = (
-            f"{self.estimate_result['storm_name']}_{self.estimate_result['year']}_"
-            f"{self.estimate_result['estimation_method']}_{self.estimate_result['track_type']}"
+            f"{self.estimate_result_dict['storm_name']}_{self.estimate_result_dict['year']}_"
+            f"{self.estimate_result_dict['estimation_method']}_{self.estimate_result_dict['track_type']}"
         )
         prefix = output_dir / f"{file_stem}_"
 
-        self.estimate_result["prediction_df"].to_csv(f"{prefix}Claims.csv", index=False, encoding="utf-8-sig")
-        self.estimate_result["similarity_df"].to_csv(f"{prefix}Similarity.csv", index=False, encoding="utf-8-sig")
-        self.estimate_result["sensitivity_df"].to_csv(f"{prefix}Sensitivity.csv", index=False, encoding="utf-8-sig")
+        self.estimate_result_dict["prediction_df"].to_csv(f"{prefix}Claims.csv", index=False, encoding="utf-8-sig")
+        self.estimate_result_dict["similarity_df"].to_csv(f"{prefix}Similarity.csv", index=False, encoding="utf-8-sig")
+        self.estimate_result_dict["sensitivity_df"].to_csv(f"{prefix}Sensitivity.csv", index=False, encoding="utf-8-sig")
 
         logger.info(f"Exported results for {file_stem} to {output_dir}/")
         self.export_csv_loading.value = (
@@ -482,25 +484,25 @@ class JapanTyphoonClaimsApp:
         restore the last estimate's status line (or clear the prompt).
         """
         atcf_id = self._get_ui_inputs()["atcf_id_text"]
-        is_current = self.storm_data is not None and atcf_id == self.storm_data["atcf_id"]
+        is_current = self.target_storm_dict is not None and atcf_id == self.target_storm_dict["atcf_id"]
         self.estimate_btn.disabled = not is_current
 
-        if self.storm_data is not None and not is_current:
+        if self.target_storm_dict is not None and not is_current:
             self.estimate_loading.value = (
                 f'⚠️ <span style="color: #FDA315;"><b>Click "Retrieve Data" for {atcf_id or "the new ATCF ID"} first.</b></span>'
             )
-        elif self.estimate_result:
+        elif self.estimate_result_dict:
             self._update_estimate_status()
         else:
             self.estimate_loading.value = ""
 
     def _update_estimate_status(self):
         """Report the displayed estimate's national total, method and track beside "Estimate Claims"."""
-        national_claims_bn = self.estimate_result["prediction_df"]["main_ym"].sum() / 1000
+        national_claims_bn = self.estimate_result_dict["prediction_df"]["main_ym"].sum() / 1000
         self.estimate_loading.value = (
-            f'✅ <span style="color: #1B9D2C;"><b>{self.estimate_result["storm_name"]} ({self.estimate_result["year"]}), '
-            f'{TRACK_LABELS[self.estimate_result["track_type"]]}: '
-            f'{METHOD_LABELS[self.estimate_result["estimation_method"]]} ¥{national_claims_bn:,.1f}bn</b></span>'
+            f'✅ <span style="color: #1B9D2C;"><b>{self.estimate_result_dict["storm_name"]} ({self.estimate_result_dict["year"]}), '
+            f'{TRACK_LABELS[self.estimate_result_dict["track_type"]]}: '
+            f'{METHOD_LABELS[self.estimate_result_dict["estimation_method"]]} ¥{national_claims_bn:,.1f}bn</b></span>'
         )
 
     def _clear_target_storm_sections(self):
@@ -520,24 +522,24 @@ class JapanTyphoonClaimsApp:
     # ------------------------------------------------------------------
     def _render_claims_section(self):
         """Render the per-prefecture claims grid (with national total row), plus the forecast-band note if applicable."""
-        self.forecast_band_note.value = FORECAST_BAND_NOTE if self.estimate_result["track_type"] == "forecast" else ""
-        grid = self.table_visualiser.generate_claims_grid(self.estimate_result["prediction_df"])
+        self.forecast_band_note.value = FORECAST_BAND_NOTE if self.estimate_result_dict["track_type"] == "forecast" else ""
+        grid = self.table_visualiser.generate_claims_grid(self.estimate_result_dict["prediction_df"])
         with self.claims_output:
             self.claims_output.clear_output(wait=True)
             display(grid)
 
     def _render_similarity_section(self):
         """Render the ranked historical-analogue grid."""
-        grid = self.table_visualiser.generate_similarity_grid(self.estimate_result["similarity_df"])
+        grid = self.table_visualiser.generate_similarity_grid(self.estimate_result_dict["similarity_df"])
         with self.similarity_output:
             self.similarity_output.clear_output(wait=True)
             display(grid)
 
     def _render_trajectory_section(self):
         """Render the storm track + wind-swath map."""
-        title = f"{self.estimate_result['storm_name']} ({self.estimate_result['year']}), {TRACK_LABELS[self.estimate_result['track_type']]}"
+        title = f"{self.estimate_result_dict['storm_name']} ({self.estimate_result_dict['year']}), {TRACK_LABELS[self.estimate_result_dict['track_type']]}"
         fig = self.trajectory_visualiser.generate_map(
-            self.estimate_result["df_interpolated"], self.estimate_result["merged_swath_df"], title
+            self.estimate_result_dict["df_interpolated"], self.estimate_result_dict["merged_swath_df"], title
         )
         with self.trajectory_output:
             self.trajectory_output.clear_output(wait=True)
@@ -545,20 +547,20 @@ class JapanTyphoonClaimsApp:
 
     def _render_sensitivity_section(self):
         """Render the per-insurer earnings-sensitivity grid."""
-        grid = self.table_visualiser.generate_sensitivity_grid(self.estimate_result["sensitivity_df"])
+        grid = self.table_visualiser.generate_sensitivity_grid(self.estimate_result_dict["sensitivity_df"])
         with self.sensitivity_output:
             self.sensitivity_output.clear_output(wait=True)
             display(grid)
 
     def _render_model_fit_section(self):
         """Render the fit chart (and header) of the model behind the displayed estimate."""
-        estimation_method = self.estimate_result["estimation_method"]
+        estimation_method = self.estimate_result_dict["estimation_method"]
         model = self.models[estimation_method]
         self.model_fit_header.value = MODEL_FIT_HEADERS[estimation_method]
         fig = (
             self.model_visualiser.generate_loss_cost_curve_plot(model)
             if estimation_method == "loss_cost"
-            else self.model_visualiser.generate_lr_curve_plot(model)
+            else self.model_visualiser.generate_loss_ratio_curve_plot(model)
         )
         with self.model_fit_output:
             self.model_fit_output.clear_output(wait=True)
@@ -568,7 +570,7 @@ class JapanTyphoonClaimsApp:
         """Render the historical claims summary for the selected prefectures/threshold."""
         inputs = self._get_ui_inputs()
         grid = self.table_visualiser.generate_historical_claims_grid(
-            self.history_panel, inputs["prefecture_selector"], inputs["claim_threshold_slider"]
+            self.claims_panel, inputs["prefecture_selector"], inputs["claim_threshold_slider"]
         )
         with self.historical_analyzer_output:
             self.historical_analyzer_output.clear_output(wait=True)
@@ -578,7 +580,7 @@ class JapanTyphoonClaimsApp:
         """Render the historical typhoon claims choropleth + track."""
         inputs = self._get_ui_inputs()
         storm_map = self.choropleth_visualiser.generate_choropleth(
-            self.history_panel, inputs["choropleth_typhoon_dropdown"]
+            self.claims_panel, inputs["choropleth_typhoon_dropdown"]
         )
         with self.choropleth_output:
             self.choropleth_output.clear_output(wait=True)
@@ -587,7 +589,7 @@ class JapanTyphoonClaimsApp:
     def _build_typhoon_dropdown_options(self):
         """(label, typhoon_num) options for the choropleth dropdown, most recent typhoon first."""
         typhoons = (
-            self.history_panel[["typhoon_num", "typhoon_name"]]
+            self.claims_panel[["typhoon_num", "typhoon_name"]]
             .drop_duplicates()
             .sort_values("typhoon_num", ascending=False)
         )

@@ -23,10 +23,10 @@ class TableVisualiser:
     """
 
     def __init__(self):
-        self.bi_black = "#000000"
-        self.bi_white = "#FFFFFF"
-        self.bi_amber = "#FDA315"
-        self.bi_table_grey = "#404040"
+        self.theme_black = "#000000"
+        self.theme_white = "#FFFFFF"
+        self.theme_amber = "#FDA315"
+        self.theme_table_grey = "#404040"
 
     def generate_claims_grid(self, prediction_df):
         """
@@ -114,18 +114,20 @@ class TableVisualiser:
         Parameters
         ----------
         sensitivity_df : pd.DataFrame
-            ``estimation_workflow._compute_earnings_sensitivity`` output
-            (fractional pct columns, e.g. 0.01 = 1%).
+            ``estimation_workflow._compute_earnings_sensitivity`` output (``_share`` columns as
+            fractions, e.g. 0.01 = 1%).
 
         Returns
         -------
         ipydatagrid.DataGrid
         """
         display_df = sensitivity_df.copy()
-        pct_cols = [c for c in display_df.columns if c != "gross_claims_bn"]
-        display_df[pct_cols] = (display_df[pct_cols] * 100).round(3)
-        display_df["gross_claims_bn"] = display_df["gross_claims_bn"].round(3)
-        display_df = display_df.rename(columns={"gross_claims_bn": "Gross Claims (¥bn)"})
+        # Show each share as a percentage, under a _pct header
+        share_cols = [c for c in display_df.columns if c.endswith("_share")]
+        display_df[share_cols] = (display_df[share_cols] * 100).round(3)
+        display_df = display_df.rename(columns={c: c.removesuffix("_share") + "_pct" for c in share_cols})
+        display_df["national_claim_value_yb"] = display_df["national_claim_value_yb"].round(3)
+        display_df = display_df.rename(columns={"scenario": "Scenario", "national_claim_value_yb": "National Claims (¥bn)"})
 
         return self._build_grid(display_df)
 
@@ -140,7 +142,7 @@ class TableVisualiser:
         Parameters
         ----------
         training_panel : pd.DataFrame
-            History panel (``load_claims_panel``), with ``has_giroj_row``.
+            Claims panel (``load_claims_panel``), with ``has_giroj_row``.
         prefecture_names : list[str]
             English prefecture names to include (empty -> all prefectures).
         min_claim_value : float
@@ -200,11 +202,11 @@ class TableVisualiser:
             dataframe=display_df,
             header_renderer=ipd.TextRenderer(
                 horizontal_alignment="center", font="bold 14px Arial",
-                text_color=self.bi_amber, background_color=self.bi_table_grey,
+                text_color=self.theme_amber, background_color=self.theme_table_grey,
             ),
             default_renderer=ipd.TextRenderer(
                 horizontal_alignment="center", font="14px Arial",
-                text_color=self.bi_white, background_color=self.bi_black,
+                text_color=self.theme_white, background_color=self.theme_black,
             ),
             base_row_size=row_size,
             base_column_size=160,

@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import logging
 from pipeline.models import PrefectureModel
+from pipeline.models.prefecture_model import POWER
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ class JapanModel:
     Fits a wind-to-loss curve for every prefecture in the training panel, then predicts a storm's
     per-prefecture claims, with an upper/lower band, from each capital's maximum wind. Summing the
     rows gives the national total. Same ``predict_to_df`` contract as ``LossCostModel``, so the two
-    are interchangeable at ``estimation_workflow.rescore_target_storm``.
+    are interchangeable at ``estimation_workflow.estimate_storm``.
 
     Two behaviours worth knowing:
 
@@ -28,14 +29,13 @@ class JapanModel:
     panel_df : pd.DataFrame
         Training panel from ``estimation_workflow.train_model``: one row per prefecture × typhoon with
         GeoEngine features, including the zero-claim rows GIROJ published nothing for, with
-        ``prefecture_eng``, ``typhoon_num``, ``capital_max_wind_kt``, ``loss_ratio``, ``exposure_ym``
-        and ``has_giroj_row``.
-    power : int
-        Curve steepness exponent passed to every ``PrefectureModel`` (``MODEL_POWER``).
+        ``prefecture_eng``, ``atcf_id``, ``capital_max_wind_kt``, ``loss_ratio``, ``exposure_ym``
+        and ``has_giroj_row``. Every prefecture's curve uses the same fixed steepness, ``POWER``
+        (in ``prefecture_model``).
 
     Usage
     -----
-    >>> model = JapanModel(training_panel, power=5)
+    >>> model = JapanModel(panel_df)
     >>> prediction_df = model.predict_to_df(target_feature_df)
 
     Workflow
@@ -51,9 +51,7 @@ class JapanModel:
         ``capital_max_wind_kt``, ``ge_distance_to_trajectory_km``, ``main_ym``, ``upper_ym`` and
         ``lower_ym`` (all ¥mn), sorted by ``main_ym`` descending, then ``prefecture_eng``.
     """
-
-    def __init__(self, panel_df, power):
-        self.power = power
+    def __init__(self, panel_df):
         self.model_dict = {}
 
         # Run a for loop for each prefecture to train its own PrefectureModel on its own prefecture-typhoon event rows across past typhoons
@@ -61,7 +59,7 @@ class JapanModel:
         # Those belong to historical typhoons without any populated GeoEngine features
         for prefecture_eng, prefecture_df in panel_df.groupby("prefecture_eng"):
             # Instantiate a model for this prefecture and train it
-            prefecture_model = PrefectureModel(power=power)
+            prefecture_model = PrefectureModel()
             prefecture_model.train(prefecture_df)
             # Store the trained model (along with its attributes) in the dictionary keyed by prefecture name
             self.model_dict[prefecture_eng] = prefecture_model
@@ -74,8 +72,8 @@ class JapanModel:
         self.vhalf_q3 = np.quantile(self.vhalf_lst, 0.75)
 
         logger.info(
-            f"Trained JapanModel on {len(panel_df)} rows / {panel_df['typhoon_num'].nunique()} typhoons "
-            f"for {len(self.model_dict)} prefectures (power={power})"
+            f"Trained JapanModel on {len(panel_df)} rows / {panel_df['atcf_id'].nunique()} typhoons "
+            f"for {len(self.model_dict)} prefectures (power={POWER})"
         )
 
     def predict_to_df(self, target_feature_df):

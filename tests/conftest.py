@@ -53,12 +53,12 @@ def estimation_method(request):
 
 
 @pytest.fixture(scope="session")
-def history_panel(repo_root_cwd):
+def claims_panel(repo_root_cwd):
     """The historical claims panel, as the app loads it at startup."""
     return load_claims_panel()
 
 
 @pytest.fixture(scope="session")
-def model_dict(history_panel):
+def model_dict(claims_panel):
     """Both trained models, as the app's "Train Model" button builds them."""
-    return {estimation_method: train_model(estimation_method, history_panel) for estimation_method in ESTIMATION_METHODS}
+    return {estimation_method: train_model(estimation_method, claims_panel) for estimation_method in ESTIMATION_METHODS}

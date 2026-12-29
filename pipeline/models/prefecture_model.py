@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 # so the curve is only ever evaluated at 0 kt (a zero loss ratio) or at 34 kt or more (a non-zero, positive loss ratio)
 VONSET = 25
 
+# Steepness exponent p of every prefecture's curve, fixed rather than searched (LossCostModel grid-searches its p):
+# a higher p keeps the curve lower below vhalf and steeper through it
+POWER = 5
+
 # vhalf shifts (kt) that turn the fitted curve into the upper/lower claim band - a stress scenario, not a statistical or empirical interval
 # It assumes every prefecture is more (upper band) or less (lower band) vulnerable than its fitted vhalf suggests, all at once
 # A lower vhalf (the upper bound) saturates sooner (higher claims); a higher vhalf (the lower bound) saturates later (lower claims)
@@ -42,7 +46,7 @@ class PrefectureModel:
     wind its capital saw; a high ``vhalf``, small.
 
     The curve is the Emanuel (2011) damage curve (``emanuel_curve``) of the capital's maximum wind,
-    with the onset wind fixed at ``VONSET`` and the steepness at ``power``. ``vhalf`` is fitted by
+    with the onset wind fixed at ``VONSET`` and the steepness at ``POWER``. ``vhalf`` is fitted by
     minimising the mean cross-entropy between the curve and the prefecture's loss ratios — each claim over
     its exposure, ``exposure_ym`` (GDP × ``GDP_PENETRATION_RATE``, from ``ClaimsLoader.compute_loss_ratio``).
     A predicted loss ratio is converted back into yen by multiplying it by ``exposure_ym``.
@@ -70,12 +74,11 @@ class PrefectureModel:
 
     Parameters
     ----------
-    power : int
-        Curve steepness exponent ``p``.
+    None
 
     Usage
     -----
-    >>> model = PrefectureModel(power=5)
+    >>> model = PrefectureModel()
     >>> model.train(prefecture_df)
     >>> claim = model.predict(capital_max_wind_kt=55, prediction_type="main") # Central estimate (¥mn)
     >>> upper_claim = model.predict(capital_max_wind_kt=55, prediction_type="upper") # Upper bound of the band (¥mn)
@@ -93,8 +96,7 @@ class PrefectureModel:
         ``predict()`` returns this prefecture's predicted claim for one storm, from its capital's max wind,
         in millions of yen.
     """
-    def __init__(self, power):
-        self.power = power
+    def __init__(self):
         self.prefecture_eng = None
         self.exposure_ym = None
         self.vhalf = None
@@ -201,7 +203,7 @@ class PrefectureModel:
 
         # Shift vhalf for the requested band, evaluate the curve at the shifted vhalf and predict the loss ratio, and convert the ratio to millions of yen
         vhalf_adjusted = self.vhalf + vhalf_shift_dict[prediction_type]
-        predicted_loss_ratio = emanuel_curve(v=capital_max_wind_kt, vonset=VONSET, vhalf=vhalf_adjusted, power=self.power)
+        predicted_loss_ratio = emanuel_curve(v=capital_max_wind_kt, vonset=VONSET, vhalf=vhalf_adjusted, power=POWER)
         predicted_claim_value = predicted_loss_ratio * self.exposure_ym
 
         return predicted_claim_value
@@ -240,7 +242,7 @@ class PrefectureModel:
             return np.inf
 
         # Derive the curve's loss ratio for each training row's capital_max_wind_kt, at the candidate vhalf and the fixed onset wind
-        simulated_loss_ratio = emanuel_curve(v=capital_max_wind_kt, vonset=VONSET, vhalf=vhalf, power=self.power)
+        simulated_loss_ratio = emanuel_curve(v=capital_max_wind_kt, vonset=VONSET, vhalf=vhalf, power=POWER)
         # Clip both the simulated and actual loss ratios so the logs stay finite
         simulated_loss_ratio = np.clip(simulated_loss_ratio, LOSS_RATIO_CLIP, 1 - LOSS_RATIO_CLIP)
         actual_loss_ratio = np.clip(actual_loss_ratio, LOSS_RATIO_CLIP, 1 - LOSS_RATIO_CLIP)
