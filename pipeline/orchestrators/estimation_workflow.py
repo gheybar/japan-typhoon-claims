@@ -26,9 +26,10 @@ TRACK_TYPES = ("best", "forecast")
 #   event covers all 47 prefectures; read by the historical analyser and by PrefectureModel (its published-row count)
 # - exposure_ym and loss_ratio (the GDP-based target): read by the Legacy model only
 # - population (Loss Cost's exposure): read by LossCostModel, and by model_viz for the model-fit chart's actual claims per head
+# - year: the typhoon's year, shown in model_viz's hover labels on the Loss Cost model-fit chart
 PANEL_COLUMNS = [
     "prefecture_eng",
-    "typhoon_num", "typhoon_name", "atcf_id", "has_giroj_row",
+    "typhoon_num", "typhoon_name", "year", "atcf_id", "has_giroj_row",
     "scaled_claim_value", "capital_max_wind_kt",
     "ge_distance_to_trajectory_km", "exposure_ym", "loss_ratio", "population",
 ]

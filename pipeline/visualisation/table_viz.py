@@ -23,10 +23,10 @@ class TableVisualiser:
     """
 
     def __init__(self):
-        self.bi_black = "#000000"
-        self.bi_white = "#FFFFFF"
-        self.bi_amber = "#FDA315"
-        self.bi_table_grey = "#404040"
+        self.theme_black = "#000000"
+        self.theme_white = "#FFFFFF"
+        self.theme_amber = "#FDA315"
+        self.theme_table_grey = "#404040"
 
     def generate_claims_grid(self, prediction_df):
         """
@@ -202,11 +202,11 @@ class TableVisualiser:
             dataframe=display_df,
             header_renderer=ipd.TextRenderer(
                 horizontal_alignment="center", font="bold 14px Arial",
-                text_color=self.bi_amber, background_color=self.bi_table_grey,
+                text_color=self.theme_amber, background_color=self.theme_table_grey,
             ),
             default_renderer=ipd.TextRenderer(
                 horizontal_alignment="center", font="14px Arial",
-                text_color=self.bi_white, background_color=self.bi_black,
+                text_color=self.theme_white, background_color=self.theme_black,
             ),
             base_row_size=row_size,
             base_column_size=160,

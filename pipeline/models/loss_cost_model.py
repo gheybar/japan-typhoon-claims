@@ -270,7 +270,7 @@ class LossCostModel:
         ----------
         wind_range : np.ndarray
             Wind speeds (kt) to evaluate the wind curve at: the chart's x-axis grid (``model_viz`` uses 300 points
-            from 34 to 150 kt).
+            from ``VONSET`` to 150 kt).
 
         Returns
         -------
@@ -282,11 +282,12 @@ class LossCostModel:
         # Mark the wind speeds above the onset wind speed, where the associated damage index is positive and log f(v) is defined,
         # as in _build_design_matrix
         is_windy = wind_range > VONSET
-        # The log damaged index at each wind speed, at the chosen candidate's damage curve (from full fit)
-        # It stays 0 on the 0 kt rows, where f(v) = 0 and log 0 is undefined, as in _build_design_matrix
+        # The log damage index at each wind speed, at the chosen candidate's damage curve (from full fit)
+        # It stays 0 at wind speeds at or below the onset wind, where f(v) = 0 and log 0 is undefined, as in _build_design_matrix
         log_damage_index = np.zeros(len(wind_range))
         log_damage_index[is_windy] = np.log(emanuel_curve(v=wind_range[is_windy], vonset=VONSET, vhalf=self.vhalf, power=self.power))
         # Each wind speed's log expected claim per head (¥mn): α + β·log f(v), the class equation for a row a wind band reached
+        # (at or below the onset wind speed this is just α, a placeholder that becomes NaN below, not a prediction)
         log_expected_claim_per_head = self.coef[0] + self.coef[1] * log_damage_index
         # Exponentiate into the expected claim per head and × 1e6 to turn ¥mn into ¥ per head, the unit of the chart's actual claims per head
         # At or below the onset wind speed the wind curve doesn't apply (those rows get the near-miss term, which isn't a function of wind),

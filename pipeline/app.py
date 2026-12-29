@@ -560,7 +560,7 @@ class JapanTyphoonClaimsApp:
         fig = (
             self.model_visualiser.generate_loss_cost_curve_plot(model)
             if estimation_method == "loss_cost"
-            else self.model_visualiser.generate_lr_curve_plot(model)
+            else self.model_visualiser.generate_loss_ratio_curve_plot(model)
         )
         with self.model_fit_output:
             self.model_fit_output.clear_output(wait=True)
